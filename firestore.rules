@@ -126,12 +126,25 @@ service cloud.firestore {
         && userId == request.auth.uid
         && isValidUserProfile(incoming())
         && incoming().uid == existing().uid
-        && incoming().role == existing().role
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'fullName', 'email', 'authEmail', 'className', 'teacherName',
-          'coins', 'streakDays', 'lastStudyDate',
-          'conqueredQuestionIds', 'wrongQuestionIds', 'updatedAt'
-        ]);
+        && (
+          (
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'email', 'authEmail', 'className', 'teacherName',
+              'coins', 'streakDays', 'lastStudyDate',
+              'conqueredQuestionIds', 'wrongQuestionIds', 'updatedAt'
+            ])
+          )
+          ||
+          (
+            isTeacherByToken() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName', 'email', 'authEmail', 'className', 'teacherName',
+              'role', 'coins', 'streakDays', 'lastStudyDate',
+              'conqueredQuestionIds', 'wrongQuestionIds', 'updatedAt'
+            ])
+          )
+        );
       allow delete: if false;
     }
 

@@ -33,7 +33,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
   const [teacherName, setTeacherName] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [adminConfigured, setAdminConfigured] = useState<boolean>(true);
+  const [adminConfigured, setAdminConfigured] = useState<boolean>(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -41,20 +41,30 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/auth/admin-status')
-      .then((res) => res.json())
-      .then((data: { configured?: boolean }) => {
+    const loadAdminStatus = async (attempt = 0) => {
+      try {
+        const res = await fetch('/api/auth/admin-status', { cache: 'no-store' });
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) {
+          throw new Error('Non-JSON admin-status response');
+        }
+        const data = (await res.json()) as { configured?: boolean };
         if (active && typeof data.configured === 'boolean') {
           setAdminConfigured(data.configured);
         }
-      })
-      .catch(() => {
-        // Keep default true if offline check fails
-      });
+      } catch {
+        if (active && attempt < 2) {
+          setTimeout(() => {
+            if (active) void loadAdminStatus(attempt + 1);
+          }, 800);
+        }
+      }
+    };
+    void loadAdminStatus();
     return () => {
       active = false;
     };
-  }, []);
+  }, [teacherMode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,14 +119,33 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
             password: adminPassword,
           }),
         });
+        const contentType = resp.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          setErrorMsg(
+            'Không kết nối được dịch vụ xác thực quản trị (/api/auth). Vui lòng mở ứng dụng qua đường dẫn máy chủ đầy đủ hoặc tải lại trang.'
+          );
+          setLoading(false);
+          return;
+        }
         const data = (await resp.json()) as {
           token?: string;
           error?: string;
           needsSetup?: boolean;
         };
         if (!resp.ok || !data.token) {
-          if (data.needsSetup) {
+          if (data.needsSetup || resp.status === 412) {
             setAdminConfigured(false);
+            setErrorMsg(
+              'Chưa có mật khẩu quản trị trên máy chủ. Vui lòng nhập và xác nhận lại mật khẩu để thiết lập lần đầu.'
+            );
+            setLoading(false);
+            return;
+          }
+          if (resp.status === 409) {
+            setAdminConfigured(true);
+            setErrorMsg('Mật khẩu quản trị đã được thiết lập trước đó. Vui lòng nhập lại để đăng nhập.');
+            setLoading(false);
+            return;
           }
           setErrorMsg(data.error || 'Xác thực giảng viên thất bại.');
           setLoading(false);
@@ -207,13 +236,37 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
 
       onLoginSuccess(sessionProfile, teacherToken);
     } catch (err) {
-      const message = err instanceof Error ? err.message : '';
-      if (message.includes('popup-closed-by-user')) {
+      console.error('LoginPortal error:', err);
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      const message = err instanceof Error ? err.message : String(err || '');
+      const combined = `${code} ${message}`.toLowerCase();
+
+      if (combined.includes('popup-closed-by-user')) {
         setErrorMsg('Cửa sổ xác thực Google đã bị đóng. Vui lòng thử lại để đồng bộ tài khoản.');
-      } else if (message.includes('popup-blocked')) {
+      } else if (combined.includes('popup-blocked')) {
         setErrorMsg('Trình duyệt đang chặn cửa sổ bật lên. Vui lòng cho phép popup để xác thực.');
+      } else if (combined.includes('cancelled-popup-request')) {
+        setErrorMsg('Yêu cầu xác thực Google bị gián đoạn. Vui lòng nhấn đăng nhập lại.');
+      } else if (combined.includes('unauthorized-domain')) {
+        setErrorMsg(
+          `Tên miền hiện tại (${window.location.hostname}) chưa được cấp phép trong Firebase Auth.`
+        );
+      } else if (combined.includes('network-request-failed')) {
+        setErrorMsg('Không kết nối được tới máy chủ xác thực Google. Vui lòng kiểm tra mạng.');
+      } else if (combined.includes('permission') || combined.includes('permission_denied')) {
+        setErrorMsg(
+          'Không có quyền lưu hồ sơ trên Firestore với tài khoản Google vừa chọn. Vui lòng thử đăng nhập lại bằng đúng tài khoản Google của bạn.'
+        );
       } else {
-        setErrorMsg('Không thể đăng nhập lúc này. Vui lòng kiểm tra kết nối và thử lại.');
+        const detail = code || (message && message.length <= 120 ? message : '');
+        setErrorMsg(
+          detail
+            ? `Không thể đăng nhập lúc này (${detail}). Vui lòng kiểm tra lại và thử lại.`
+            : 'Không thể đăng nhập lúc này. Vui lòng kiểm tra kết nối và thử lại.'
+        );
       }
     } finally {
       setLoading(false);
