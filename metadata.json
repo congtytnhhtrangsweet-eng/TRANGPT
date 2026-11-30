@@ -1,0 +1,6 @@
+{
+  "name": "Đấu Trường Văn Học",
+  "description": "Chinh phục kiến thức – Bứt phá điểm 10. Ứng dụng học tập và thi trắc nghiệm Ngữ văn tương tác với ngân hàng 200 câu hỏi và đồng bộ dữ liệu trực tuyến.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

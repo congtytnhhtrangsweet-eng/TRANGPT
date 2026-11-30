@@ -1,0 +1,217 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Student or Teacher profile and learning progress synced across devices.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "authEmail": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "className": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "teacherName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "teacher"]
+        },
+        "coins": {
+          "type": "number"
+        },
+        "streakDays": {
+          "type": "number"
+        },
+        "lastStudyDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "conqueredQuestionIds": {
+          "type": "array"
+        },
+        "wrongQuestionIds": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "role",
+        "coins",
+        "streakDays",
+        "conqueredQuestionIds",
+        "wrongQuestionIds",
+        "updatedAt"
+      ]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Completed quiz or 50-question arena attempt recorded by a student.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "teacherName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "examId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "examTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["topic", "arena_50", "wrong_review"]
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "completedAtIso": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "duration": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "correctCount": {
+          "type": "number"
+        },
+        "wrongCount": {
+          "type": "number"
+        },
+        "totalQuestions": {
+          "type": "number"
+        },
+        "score": {
+          "type": "number"
+        },
+        "accuracy": {
+          "type": "number"
+        },
+        "wrongQuestionIds": {
+          "type": "array"
+        },
+        "correctQuestionIds": {
+          "type": "array"
+        }
+      },
+      "required": [
+        "uid",
+        "fullName",
+        "email",
+        "className",
+        "teacherName",
+        "examId",
+        "examTitle",
+        "mode",
+        "completedAt",
+        "completedAtIso",
+        "durationSeconds",
+        "duration",
+        "correctCount",
+        "wrongCount",
+        "totalQuestions",
+        "score",
+        "accuracy",
+        "wrongQuestionIds",
+        "correctQuestionIds"
+      ]
+    },
+    "AdminEntry": {
+      "title": "AdminEntry",
+      "description": "Verified teacher/administrator registry mapped by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores student/teacher profiles and learning progress synced across devices."
+    },
+    "/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "Stores immutable student quiz attempt records."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminEntry" },
+      "description": "Stores verified teacher/admin UIDs."
+    }
+  }
+}
