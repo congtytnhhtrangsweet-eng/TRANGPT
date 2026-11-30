@@ -61,4 +61,4 @@ export interface QuizAttempt {
   correctQuestionIds: string[];
 }
 
-export type AppTab = 'home' | 'topics' | 'arena' | 'history' | 'admin';
+export type AppTab = 'home' | 'topics' | 'special_topics' | 'arena' | 'history' | 'admin';

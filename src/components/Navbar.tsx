@@ -19,7 +19,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   const navItems: { id: AppTab; label: string }[] = [
     { id: 'home', label: 'Trang chủ' },
-    { id: 'topics', label: 'Chuyên đề' },
+    { id: 'topics', label: 'Kiến thức' },
+    { id: 'special_topics', label: 'Chuyên đề' },
     { id: 'arena', label: 'Đấu trường 50 câu' },
     ...(user.role === 'student'
       ? [{ id: 'history' as AppTab, label: '📜 Lịch sử làm bài' }]

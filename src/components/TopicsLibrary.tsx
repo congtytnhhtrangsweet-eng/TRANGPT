@@ -29,10 +29,10 @@ export const TopicsLibrary: React.FC<TopicsLibraryProps> = ({
             Kho kiến thức & Ngân hàng {TOTAL_QUESTION_COUNT} câu hỏi
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
-            4 Chuyên đề Trọng tâm & 8 Bộ đề LIT201
+            4 Phần Kiến thức Trọng tâm & 8 Bộ đề LIT201
           </h1>
           <p className="text-sm text-slate-600 mt-2 max-w-2xl">
-            Mỗi chuyên đề cung cấp phần tóm tắt kiến thức cốt lõi, hệ thống từ khóa trọng tâm và bộ 50 câu hỏi luyện tập có giải thích chi tiết từng đáp án, cùng 8 bộ đề chuẩn hóa.
+            Mỗi phần kiến thức cung cấp phần tóm tắt cốt lõi, hệ thống từ khóa trọng tâm và bộ 50 câu hỏi luyện tập có giải thích chi tiết từng đáp án, cùng 8 bộ đề chuẩn hóa.
           </p>
         </div>
 
@@ -134,7 +134,7 @@ export const TopicsLibrary: React.FC<TopicsLibraryProps> = ({
                   className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${buttonColor}`}
                 >
                   <Play className="w-3.5 h-3.5" />
-                  Luyện chuyên đề
+                  Luyện kiến thức
                 </button>
               </div>
             </div>
@@ -185,7 +185,7 @@ export const TopicsLibrary: React.FC<TopicsLibraryProps> = ({
                     {deck.title}
                   </h3>
                   <p className="text-xs text-slate-500 mt-1.5">
-                    Tổng hợp kiến thức 4 chuyên đề trọng tâm
+                    Tổng hợp 4 phần kiến thức trọng tâm
                   </p>
                 </div>
 

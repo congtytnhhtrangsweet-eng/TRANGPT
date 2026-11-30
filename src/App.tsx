@@ -25,6 +25,7 @@ import { LoginPortal } from './components/LoginPortal';
 import { Navbar } from './components/Navbar';
 import { HomeDashboard } from './components/HomeDashboard';
 import { TopicsLibrary } from './components/TopicsLibrary';
+import { ChuyenDeHub } from './components/ChuyenDeHub';
 import { QuizRunner } from './components/QuizRunner';
 import { StudentHistory } from './components/StudentHistory';
 import { TeacherAdminDashboard } from './components/TeacherAdminDashboard';
@@ -107,7 +108,7 @@ function AppContent() {
     const prepared = shuffleArray(rawQuestions).map(prepareShuffledQuestion);
     setActiveQuiz({
       examId: topicId,
-      examTitle: topic ? `${topic.code}: ${topic.title}` : 'Luyện tập chuyên đề',
+      examTitle: topic ? `${topic.code}: ${topic.title}` : 'Luyện tập kiến thức',
       mode: 'topic',
       questions: prepared,
       seed: Date.now(),
@@ -229,6 +230,8 @@ function AppContent() {
             onStartArena={startArena50}
             onStartWrongReview={startWrongReview}
           />
+        ) : activeTab === 'special_topics' ? (
+          <ChuyenDeHub user={user} />
         ) : activeTab === 'history' && user.role === 'student' ? (
           <StudentHistory user={user} />
         ) : activeTab === 'admin' && user.role === 'teacher' && teacherToken ? (

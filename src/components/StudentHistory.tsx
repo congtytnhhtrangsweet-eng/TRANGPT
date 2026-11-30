@@ -157,14 +157,14 @@ export const StudentHistory: React.FC<StudentHistoryProps> = ({ user }) => {
           </div>
         ) : attempts.length === 0 ? (
           <div className="p-10 text-center text-sm text-slate-500">
-            Bạn chưa hoàn thành bài luyện tập hay bài thi thử nào. Hãy bắt đầu một chuyên đề hoặc vào Đấu trường 50 câu!
+            Bạn chưa hoàn thành bài luyện tập hay bài thi thử nào. Hãy bắt đầu một phần kiến thức hoặc vào Đấu trường 50 câu!
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                  <th className="py-3.5 px-4">Tên bài / Chuyên đề</th>
+                  <th className="py-3.5 px-4">Tên bài / Kiến thức</th>
                   <th className="py-3.5 px-4">Ngày giờ làm bài</th>
                   <th className="py-3.5 px-4">Thời gian</th>
                   <th className="py-3.5 px-4 text-center">Đúng / Sai</th>

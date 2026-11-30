@@ -8,6 +8,7 @@ import {
   setDoc,
   serverTimestamp,
   signInWithGoogleHint,
+  signOutFirebase,
   OperationType,
   handleFirestoreError,
 } from '../lib/firebase';
@@ -22,8 +23,33 @@ function isTeacherEmail(email: string): boolean {
   return /@fpt\.(edu\.vn|[a-z0-9.-]+)$/i.test(normalized) || normalized.includes('@fpt.');
 }
 
+function isTeacherGoogleAccount(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  return normalized === 'congtytnhhtrangsweet@gmail.com' || isTeacherEmail(normalized);
+}
+
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+}
+
+function extractReadableError(err: unknown): { code: string; message: string } {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+  let message = err instanceof Error ? err.message : String(err || '');
+  if (message.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(message) as { error?: string };
+      if (parsed && typeof parsed.error === 'string') {
+        message = parsed.error;
+      }
+    } catch {
+      // keep raw message
+    }
+  }
+  return { code, message };
 }
 
 export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
@@ -157,8 +183,12 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
 
       // 2. Authenticate with Firebase Auth (Google Sign-In ensures verified identity for Firestore Rules)
       let fbUser = auth.currentUser;
+      if (fbUser && teacherMode && !isTeacherGoogleAccount(fbUser.email)) {
+        await signOutFirebase();
+        fbUser = null;
+      }
       if (!fbUser) {
-        fbUser = await signInWithGoogleHint(normalizedEmail);
+        fbUser = await signInWithGoogleHint(teacherMode ? undefined : normalizedEmail);
       }
 
       const today = new Date().toISOString().slice(0, 10);
@@ -171,7 +201,10 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
           existingData = snap.data() as Partial<UserProfile>;
         }
       } catch (err) {
-        handleFirestoreError(err, OperationType.GET, `users/${fbUser.uid}`);
+        const { message } = extractReadableError(err);
+        if (!message.toLowerCase().includes('offline')) {
+          handleFirestoreError(err, OperationType.GET, `users/${fbUser.uid}`);
+        }
       }
 
       const resolvedName = teacherMode
@@ -237,11 +270,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
       onLoginSuccess(sessionProfile, teacherToken);
     } catch (err) {
       console.error('LoginPortal error:', err);
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code || '')
-          : '';
-      const message = err instanceof Error ? err.message : String(err || '');
+      const { code, message } = extractReadableError(err);
       const combined = `${code} ${message}`.toLowerCase();
 
       if (combined.includes('popup-closed-by-user')) {
@@ -254,17 +283,17 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
         setErrorMsg(
           `Tên miền hiện tại (${window.location.hostname}) chưa được cấp phép trong Firebase Auth.`
         );
-      } else if (combined.includes('network-request-failed')) {
-        setErrorMsg('Không kết nối được tới máy chủ xác thực Google. Vui lòng kiểm tra mạng.');
+      } else if (combined.includes('network-request-failed') || combined.includes('offline')) {
+        setErrorMsg('Không kết nối được tới máy chủ Firebase. Vui lòng kiểm tra mạng và thử lại.');
       } else if (combined.includes('permission') || combined.includes('permission_denied')) {
         setErrorMsg(
-          'Không có quyền lưu hồ sơ trên Firestore với tài khoản Google vừa chọn. Vui lòng thử đăng nhập lại bằng đúng tài khoản Google của bạn.'
+          'Không có quyền lưu hồ sơ trên Firestore với tài khoản Google vừa chọn. Vui lòng chọn đúng tài khoản Google của bạn.'
         );
       } else {
-        const detail = code || (message && message.length <= 120 ? message : '');
+        const detail = code || (message ? message.slice(0, 140) : '');
         setErrorMsg(
           detail
-            ? `Không thể đăng nhập lúc này (${detail}). Vui lòng kiểm tra lại và thử lại.`
+            ? `Lỗi đăng nhập: ${detail}`
             : 'Không thể đăng nhập lúc này. Vui lòng kiểm tra kết nối và thử lại.'
         );
       }
@@ -309,7 +338,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
           <div className="mt-6 pt-5 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-500">
             <span>200 câu hỏi trắc nghiệm chuẩn hóa</span>
             <span aria-hidden="true">·</span>
-            <span>4 chuyên đề · 8 bộ đề LIT201</span>
+            <span>4 phần kiến thức · 8 bộ đề LIT201</span>
             <span aria-hidden="true">·</span>
             <span>Đồng bộ trực tuyến đa thiết bị</span>
           </div>

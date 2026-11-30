@@ -3,7 +3,7 @@ import type { TopicSummary } from '../types';
 export const TOPICS: TopicSummary[] = [
   {
     id: 'chuyen-de-1',
-    code: 'Chuyên đề 01',
+    code: 'Kiến thức 01',
     title: 'Chữ người tử tù & Phong cách nghệ thuật Nguyễn Tuân',
     authorOrSource: 'Nguyễn Tuân (Tạp chí Tao Đàn 1939 · Vang bóng một thời)',
     genre: 'Truyện ngắn lãng mạn',
@@ -21,7 +21,7 @@ export const TOPICS: TopicSummary[] = [
   },
   {
     id: 'chuyen-de-2',
-    code: 'Chuyên đề 02',
+    code: 'Kiến thức 02',
     title: 'Mùa xuân chín & Phong trào Thơ Mới',
     authorOrSource: 'Hàn Mặc Tử (Nguyễn Trọng Trí · Tập Đau thương / Thơ Điên)',
     genre: 'Thơ trữ tình hiện đại (7 chữ)',
@@ -39,7 +39,7 @@ export const TOPICS: TopicSummary[] = [
   },
   {
     id: 'chuyen-de-3',
-    code: 'Chuyên đề 03',
+    code: 'Kiến thức 03',
     title: 'Xúy Vân giả dại & Nghệ thuật Chèo cổ',
     authorOrSource: 'Trích vở chèo Kim Nham (Sân khấu dân gian Bắc Bộ)',
     genre: 'Kịch bản Chèo dân gian',
@@ -57,7 +57,7 @@ export const TOPICS: TopicSummary[] = [
   },
   {
     id: 'chuyen-de-4',
-    code: 'Chuyên đề 04',
+    code: 'Kiến thức 04',
     title: 'Hiền tài là nguyên khí của quốc gia & Văn bia',
     authorOrSource: 'Thân Nhân Trung (1484 · Khoa Nhâm Tuất 1442)',
     genre: 'Văn bia — Nghị luận trung đại',

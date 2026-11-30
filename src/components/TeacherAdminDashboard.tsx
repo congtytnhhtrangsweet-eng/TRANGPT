@@ -148,7 +148,7 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({ us
       Email: a.email,
       Lớp: a.className,
       'Giáo viên hướng dẫn': a.teacherName,
-      'Chuyên đề / Bài thi': a.examTitle,
+      'Kiến thức / Bài thi': a.examTitle,
       'Ngày giờ làm bài': formatDateTime(a.completedAtIso),
       'Thời gian hoàn thành': a.duration,
       'Số câu đúng': a.correctCount,
@@ -187,7 +187,7 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({ us
       'Email',
       'Lớp',
       'Giáo viên hướng dẫn',
-      'Chuyên đề / Bài thi',
+      'Kiến thức / Bài thi',
       'Ngày giờ làm bài',
       'Thời gian hoàn thành',
       'Số câu đúng',
@@ -370,10 +370,10 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({ us
           <select
             value={examFilter}
             onChange={(e) => setExamFilter(e.target.value)}
-            aria-label="Lọc theo chuyên đề"
+            aria-label="Lọc theo kiến thức"
             className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#2B88FF]"
           >
-            <option value="ALL">Tất cả chuyên đề / bài thi</option>
+            <option value="ALL">Tất cả kiến thức / bài thi</option>
             {filterOptions.exams.map((ex) => (
               <option key={ex} value={ex}>
                 {ex}
@@ -423,7 +423,7 @@ export const TeacherAdminDashboard: React.FC<TeacherAdminDashboardProps> = ({ us
                   <th className="py-3.5 px-4">Sinh viên</th>
                   <th className="py-3.5 px-4">Lớp</th>
                   <th className="py-3.5 px-4">GV hướng dẫn</th>
-                  <th className="py-3.5 px-4">Chuyên đề / Bài thi</th>
+                  <th className="py-3.5 px-4">Kiến thức / Bài thi</th>
                   <th className="py-3.5 px-4">Ngày giờ làm</th>
                   <th className="py-3.5 px-4">Thời gian</th>
                   <th className="py-3.5 px-4 text-center">Đúng / Sai</th>

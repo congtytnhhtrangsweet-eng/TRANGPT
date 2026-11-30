@@ -97,7 +97,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#2B88FF]/10 hover:bg-[#2B88FF]/20 text-[#2B88FF] font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <BookOpen className="w-4 h-4" />
-                Học theo chuyên đề & bộ đề
+                Học theo kiến thức & bộ đề
               </button>
             </div>
           </div>
@@ -120,7 +120,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     Kho Tàng Văn Học Việt Nam
                   </p>
                   <p className="text-xs text-slate-500 mt-1">
-                    {TOTAL_QUESTION_COUNT} câu hỏi · 4 chuyên đề · 8 bộ đề LIT201
+                    {TOTAL_QUESTION_COUNT} câu hỏi · 4 phần kiến thức · 8 bộ đề LIT201
                   </p>
                 </div>
               )}
@@ -223,10 +223,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="font-display text-2xl font-bold text-slate-900">
-              Lộ trình chuyên đề trọng tâm
+              Lộ trình kiến thức trọng tâm
             </h2>
             <p className="text-sm text-slate-600 mt-1">
-              Chọn chuyên đề để ôn tập kiến thức cốt lõi và làm bộ câu hỏi luyện tập riêng.
+              Chọn phần kiến thức để ôn tập nội dung cốt lõi và làm bộ câu hỏi luyện tập riêng.
             </p>
           </div>
           <button
@@ -234,7 +234,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             onClick={onExploreTopics}
             className="text-sm font-semibold text-[#2B88FF] hover:text-[#1E74E6] inline-flex items-center gap-1 cursor-pointer"
           >
-            Xem toàn bộ chuyên đề
+            Xem toàn bộ kiến thức
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
@@ -294,7 +294,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               Bộ đề ôn luyện LIT201 (Bộ đề 01 – 08)
             </h2>
             <p className="text-sm text-slate-600 mt-1">
-              Tổng hợp 8 bộ đề chuẩn hóa, mỗi bộ gồm 30 câu hỏi trắc nghiệm bao quát cả 4 chuyên đề.
+              Tổng hợp 8 bộ đề chuẩn hóa, mỗi bộ gồm 30 câu hỏi trắc nghiệm bao quát cả 4 phần kiến thức.
             </p>
           </div>
           <button
