@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { BookOpen, ChevronDown, ChevronUp, Layers, Play, RefreshCw, Trophy } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, Layers, Play, RefreshCw, Swords } from 'lucide-react';
 import { TOPICS } from '../data/topics';
 import { DECKS, getQuestionsByDeck, getQuestionsByTopic, TOTAL_QUESTION_COUNT } from '../data/questions';
 
@@ -41,10 +41,10 @@ export const TopicsLibrary: React.FC<TopicsLibraryProps> = ({
             <button
               type="button"
               onClick={onStartWrongReview}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF7A2F]/10 hover:bg-[#FF7A2F]/20 text-[#FF7A2F] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2B88FF]/10 hover:bg-[#2B88FF]/20 text-[#2B88FF] text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
-              Ôn tập {wrongQuestionCount} câu sai
+              Ôn tập câu sai ({wrongQuestionCount})
             </button>
           )}
           <button
@@ -52,8 +52,8 @@ export const TopicsLibrary: React.FC<TopicsLibraryProps> = ({
             onClick={onStartArena}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FF7A2F] hover:bg-[#EA671D] text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Trophy className="w-4 h-4" />
-            Thi thử 50 câu ngẫu nhiên
+            <Swords className="w-4 h-4" />
+            Đấu trường 30 câu
           </button>
         </div>
       </div>

@@ -39,6 +39,20 @@ export interface QuestionItem {
 
 export type QuizMode = 'topic' | 'arena_50' | 'wrong_review';
 
+export interface WrongQuestionRecord {
+  id: string;
+  question: string;
+  options: string[];
+  correctIndex: number;
+  selectedIndex: number | null;
+  selectedText: string;
+  correctText: string;
+  explanation: string;
+  wrongAtIso: string;
+  sourceLabel: string;
+  sourceType: 'kien_thuc' | 'chuyen_de';
+}
+
 export interface QuizAttempt {
   id: string;
   uid: string;
@@ -61,4 +75,11 @@ export interface QuizAttempt {
   correctQuestionIds: string[];
 }
 
-export type AppTab = 'home' | 'topics' | 'special_topics' | 'arena' | 'history' | 'admin';
+export type AppTab =
+  | 'home'
+  | 'topics'
+  | 'special_topics'
+  | 'arena'
+  | 'wrong_review'
+  | 'history'
+  | 'admin';

@@ -29,7 +29,8 @@ import type {
   ChuyenDeStage,
   ChuyenDeTask,
 } from '../data/chuyenDeData';
-import type { UserProfile } from '../types';
+import { addWrongRecords } from '../lib/wrongQuestionsStore';
+import type { UserProfile, WrongQuestionRecord } from '../types';
 
 interface ChuyenDeHubProps {
   user: UserProfile;
@@ -155,11 +156,12 @@ const StageVisualCard: React.FC<{ stage: ChuyenDeStage }> = ({ stage }) => {
 
 interface TaskRunnerProps {
   task: ChuyenDeTask;
+  stageLabel: string;
   isSolved: boolean;
-  onTaskResult: (taskId: string, correct: boolean) => void;
+  onTaskResult: (taskId: string, correct: boolean, wrongRecord?: WrongQuestionRecord) => void;
 }
 
-const TaskCard: React.FC<TaskRunnerProps> = ({ task, isSolved, onTaskResult }) => {
+const TaskCard: React.FC<TaskRunnerProps> = ({ task, stageLabel, isSolved, onTaskResult }) => {
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
   const [selectedWord, setSelectedWord] = useState<string>('');
   const [activeLeftId, setActiveLeftId] = useState<string | null>(null);
@@ -183,7 +185,22 @@ const TaskCard: React.FC<TaskRunnerProps> = ({ task, isSolved, onTaskResult }) =
       correct: ok,
       message: ok ? `Chính xác! ${t.explanation}` : `Chưa chính xác. ${t.explanation}`,
     });
-    onTaskResult(t.id, ok);
+    const wrongRecord: WrongQuestionRecord | undefined = ok
+      ? undefined
+      : {
+          id: `cd_${t.id}`,
+          question: t.type === 'mcq' ? t.question : `${t.prompt} (${t.clues.join(' ')})`,
+          options: [...t.options],
+          correctIndex: t.correctIndex,
+          selectedIndex: selectedIdx,
+          selectedText: t.options[selectedIdx],
+          correctText: t.options[t.correctIndex],
+          explanation: t.explanation,
+          wrongAtIso: new Date().toISOString(),
+          sourceLabel: stageLabel,
+          sourceType: 'chuyen_de',
+        };
+    onTaskResult(t.id, ok, wrongRecord);
   };
 
   const handleFillSubmit = (t: ChuyenDeFillTask) => {
@@ -193,7 +210,24 @@ const TaskCard: React.FC<TaskRunnerProps> = ({ task, isSolved, onTaskResult }) =
       correct: ok,
       message: ok ? `Chính xác! ${t.explanation}` : `Chưa chính xác. Đáp án đúng là "${t.correctWord}". ${t.explanation}`,
     });
-    onTaskResult(t.id, ok);
+    const correctIdx = Math.max(0, t.wordBank.indexOf(t.correctWord));
+    const selectedWordIdx = t.wordBank.indexOf(selectedWord);
+    const wrongRecord: WrongQuestionRecord | undefined = ok
+      ? undefined
+      : {
+          id: `cd_${t.id}`,
+          question: `${t.promptBefore} _____ ${t.promptAfter}`,
+          options: [...t.wordBank],
+          correctIndex: correctIdx,
+          selectedIndex: selectedWordIdx >= 0 ? selectedWordIdx : null,
+          selectedText: selectedWord,
+          correctText: t.correctWord,
+          explanation: t.explanation,
+          wrongAtIso: new Date().toISOString(),
+          sourceLabel: stageLabel,
+          sourceType: 'chuyen_de',
+        };
+    onTaskResult(t.id, ok, wrongRecord);
   };
 
   const handleMatchSubmit = (t: ChuyenDeMatchTask) => {
@@ -205,7 +239,31 @@ const TaskCard: React.FC<TaskRunnerProps> = ({ task, isSolved, onTaskResult }) =
         ? `Hoàn hảo! Bạn đã ghép đúng toàn bộ ${t.pairs.length} cặp. ${t.explanation}`
         : `Có cặp ghép chưa khớp. Hãy kiểm tra lại mối liên hệ giữa hai cột nhé! ${t.explanation}`,
     });
-    onTaskResult(t.id, allCorrect);
+    const correctSummary = t.pairs.map((p, i) => `${i + 1}. ${p.left} → ${p.right}`).join(' | ');
+    const chosenSummary = t.pairs
+      .map((p, i) => `${i + 1}. ${p.left} → ${matchedPairs[p.id] || '?'}`)
+      .join(' | ');
+    const wrongRecord: WrongQuestionRecord | undefined = allCorrect
+      ? undefined
+      : {
+          id: `cd_${t.id}`,
+          question: `${t.title}: ${t.prompt}`,
+          options: [
+            correctSummary,
+            'Ghép ngẫu nhiên không theo mối liên hệ nội dung gốc',
+            'Chỉ chọn một cặp đầu tiên và bỏ qua các cặp còn lại',
+            'Đảo ngược toàn bộ thứ tự các vế so với ý nghĩa văn bản',
+          ],
+          correctIndex: 0,
+          selectedIndex: null,
+          selectedText: chosenSummary,
+          correctText: correctSummary,
+          explanation: t.explanation,
+          wrongAtIso: new Date().toISOString(),
+          sourceLabel: stageLabel,
+          sourceType: 'chuyen_de',
+        };
+    onTaskResult(t.id, allCorrect, wrongRecord);
   };
 
   const resetLocalTask = () => {
@@ -593,7 +651,14 @@ export const ChuyenDeHub: React.FC<ChuyenDeHubProps> = ({ user }) => {
   const activeStage =
     CHUYEN_DE_STAGES[activeStageIndex >= 0 ? activeStageIndex : 0];
 
-  const handleTaskResult = (taskId: string, correct: boolean) => {
+  const handleTaskResult = (
+    taskId: string,
+    correct: boolean,
+    wrongRecord?: WrongQuestionRecord
+  ) => {
+    if (!correct && wrongRecord) {
+      addWrongRecords(user.uid, [wrongRecord]);
+    }
     setProgress((prev) => {
       const nextSolved = new Set(prev.solvedTaskIds);
       let nextWrong = prev.wrongAttempts;
@@ -870,6 +935,7 @@ export const ChuyenDeHub: React.FC<ChuyenDeHubProps> = ({ user }) => {
             <TaskCard
               key={task.id}
               task={task}
+              stageLabel={`Chuyên đề · ${activeStage.badgeCode}: ${activeStage.title}`}
               isSolved={solvedSet.has(task.id)}
               onTaskResult={handleTaskResult}
             />

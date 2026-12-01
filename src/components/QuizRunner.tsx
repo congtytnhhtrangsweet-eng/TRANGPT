@@ -21,7 +21,8 @@ import {
   serverTimestamp,
   setDoc,
 } from '../lib/firebase';
-import type { QuizMode, UserProfile } from '../types';
+import { addWrongRecords } from '../lib/wrongQuestionsStore';
+import type { QuizMode, UserProfile, WrongQuestionRecord } from '../types';
 
 interface QuizRunnerProps {
   user: UserProfile;
@@ -34,7 +35,6 @@ interface QuizRunnerProps {
   onRetry?: () => void;
 }
 
-const ARENA_DURATION_SECONDS = 45 * 60; // 45 phút cho 50 câu thi thử
 const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
 
 function formatTimer(seconds: number): string {
@@ -71,9 +71,6 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
   const [earnedCoins, setEarnedCoins] = useState(0);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
 
-  const isTimedCountdown = mode === 'arena_50';
-  const remainingSeconds = Math.max(0, ARENA_DURATION_SECONDS - elapsedSeconds);
-
   const currentQuestion = questions[currentIndex];
   const answeredCount = Object.keys(answers).length;
 
@@ -86,6 +83,8 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     const totalQuestions = questions.length;
     const correctIds: string[] = [];
     const wrongIds: string[] = [];
+    const wrongDetails: WrongQuestionRecord[] = [];
+    const nowIso = new Date().toISOString();
 
     for (const q of questions) {
       const selected = answers[q.id];
@@ -93,7 +92,26 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
         correctIds.push(q.id);
       } else {
         wrongIds.push(q.id);
+        const chosenText =
+          selected !== undefined ? q.shuffledOptions[selected] : 'Chưa chọn đáp án';
+        wrongDetails.push({
+          id: q.id,
+          question: q.question,
+          options: [...q.shuffledOptions],
+          correctIndex: q.shuffledCorrectIndex,
+          selectedIndex: selected !== undefined ? selected : null,
+          selectedText: chosenText,
+          correctText: q.shuffledOptions[q.shuffledCorrectIndex],
+          explanation: q.explanation,
+          wrongAtIso: nowIso,
+          sourceLabel: examTitle,
+          sourceType: 'kien_thuc',
+        });
       }
+    }
+
+    if (wrongDetails.length > 0) {
+      addWrongRecords(user.uid, wrongDetails);
     }
 
     const correctCount = correctIds.length;
@@ -206,12 +224,6 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
     }, 1000);
     return () => window.clearInterval(timer);
   }, [submitted]);
-
-  useEffect(() => {
-    if (isTimedCountdown && !submitted && remainingSeconds === 0) {
-      void submitQuiz();
-    }
-  }, [isTimedCountdown, remainingSeconds, submitQuiz, submitted]);
 
   const results = useMemo(() => {
     const total = questions.length;
@@ -429,15 +441,9 @@ export const QuizRunner: React.FC<QuizRunnerProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
-          <div
-            className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-sm font-mono font-semibold tabular-nums ${
-              isTimedCountdown && remainingSeconds <= 120
-                ? 'border-red-300 bg-red-50 text-red-600'
-                : 'border-slate-200 bg-slate-50 text-slate-800'
-            }`}
-          >
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-slate-800 text-sm font-mono font-semibold tabular-nums">
             <Clock className="w-4 h-4" />
-            {isTimedCountdown ? formatTimer(remainingSeconds) : formatTimer(elapsedSeconds)}
+            {formatTimer(elapsedSeconds)}
           </div>
 
           <button

@@ -10,15 +10,15 @@ import {
 } from './lib/firebase';
 import {
   DECKS,
-  getArena50Questions,
+  getArenaQuestions,
   getQuestionsByDeck,
-  getQuestionsByIds,
   getQuestionsByTopic,
   prepareShuffledQuestion,
   shuffleArray,
 } from './data/questions';
 import type { ShuffledQuestion } from './data/questions';
 import { TOPICS } from './data/topics';
+import { getMergedWrongRecords } from './lib/wrongQuestionsStore';
 import type { AppTab, QuizMode, UserProfile } from './types';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { LoginPortal } from './components/LoginPortal';
@@ -26,6 +26,7 @@ import { Navbar } from './components/Navbar';
 import { HomeDashboard } from './components/HomeDashboard';
 import { TopicsLibrary } from './components/TopicsLibrary';
 import { ChuyenDeHub } from './components/ChuyenDeHub';
+import { WrongQuestionsReview } from './components/WrongQuestionsReview';
 import { QuizRunner } from './components/QuizRunner';
 import { StudentHistory } from './components/StudentHistory';
 import { TeacherAdminDashboard } from './components/TeacherAdminDashboard';
@@ -129,39 +130,34 @@ function AppContent() {
     });
   };
 
-  const startArena50 = () => {
+  const startArenaQuiz = () => {
+    const rawQuestions = getArenaQuestions(30);
+    if (rawQuestions.length === 0) return;
+    const prepared = rawQuestions.map(prepareShuffledQuestion);
     setActiveQuiz({
-      examId: 'arena-50',
-      examTitle: 'Đấu trường Thi thử (50 câu ngẫu nhiên)',
+      examId: 'arena_30',
+      examTitle: 'Đấu trường 30 câu tổng hợp',
       mode: 'arena_50',
-      questions: getArena50Questions(),
+      questions: prepared,
       seed: Date.now(),
     });
   };
 
-  const startWrongReview = () => {
-    if (!user || user.wrongQuestionIds.length === 0) return;
-    const rawQuestions = getQuestionsByIds(user.wrongQuestionIds);
-    if (rawQuestions.length === 0) return;
-    setActiveQuiz({
-      examId: 'wrong-review',
-      examTitle: `Ôn tập câu sai (${rawQuestions.length} câu)`,
-      mode: 'wrong_review',
-      questions: shuffleArray(rawQuestions).map(prepareShuffledQuestion),
-      seed: Date.now(),
-    });
+  const openWrongReviewTab = () => {
+    setActiveQuiz(null);
+    setActiveTab('wrong_review');
   };
 
   const handleTabSelect = (tab: AppTab) => {
-    setActiveQuiz(null);
-    if (tab === 'arena') {
-      startArena50();
-      setActiveTab('arena');
-      return;
-    }
     if (tab === 'admin' && (user?.role !== 'teacher' || !teacherToken)) {
       return;
     }
+    if (tab === 'arena') {
+      setActiveTab('arena');
+      startArenaQuiz();
+      return;
+    }
+    setActiveQuiz(null);
     setActiveTab(tab);
   };
 
@@ -208,30 +204,38 @@ function AppContent() {
             questions={activeQuiz.questions}
             onExit={() => {
               setActiveQuiz(null);
-              if (activeTab === 'arena') setActiveTab('home');
+              if (activeTab === 'arena') {
+                setActiveTab('home');
+              }
             }}
             onProfileUpdated={(updated) => setUser(updated)}
             onRetry={
-              activeQuiz.mode === 'arena_50'
-                ? startArena50
-                : activeQuiz.mode === 'topic'
-                  ? () =>
-                      activeQuiz.examId.startsWith('bo-de-')
-                        ? startDeckQuiz(activeQuiz.examId)
-                        : startTopicQuiz(activeQuiz.examId)
+              activeQuiz.mode === 'topic'
+                ? () =>
+                    activeQuiz.examId.startsWith('bo-de-')
+                      ? startDeckQuiz(activeQuiz.examId)
+                      : startTopicQuiz(activeQuiz.examId)
+                : activeQuiz.mode === 'arena_50'
+                  ? startArenaQuiz
                   : undefined
             }
           />
         ) : activeTab === 'topics' ? (
           <TopicsLibrary
-            wrongQuestionCount={user.wrongQuestionIds.length}
+            wrongQuestionCount={getMergedWrongRecords(user.uid, user.wrongQuestionIds).length}
             onStartTopic={startTopicQuiz}
             onStartDeck={startDeckQuiz}
-            onStartArena={startArena50}
-            onStartWrongReview={startWrongReview}
+            onStartArena={startArenaQuiz}
+            onStartWrongReview={openWrongReviewTab}
           />
         ) : activeTab === 'special_topics' ? (
           <ChuyenDeHub user={user} />
+        ) : activeTab === 'wrong_review' ? (
+          <WrongQuestionsReview
+            user={user}
+            onProfileUpdated={(updated) => setUser(updated)}
+            onGoToTopics={() => setActiveTab('topics')}
+          />
         ) : activeTab === 'history' && user.role === 'student' ? (
           <StudentHistory user={user} />
         ) : activeTab === 'admin' && user.role === 'teacher' && teacherToken ? (
@@ -239,11 +243,11 @@ function AppContent() {
         ) : (
           <HomeDashboard
             user={user}
-            onStartArena={startArena50}
             onExploreTopics={() => setActiveTab('topics')}
             onStartTopic={startTopicQuiz}
             onStartDeck={startDeckQuiz}
-            onStartWrongReview={startWrongReview}
+            onStartArena={startArenaQuiz}
+            onStartWrongReview={openWrongReviewTab}
           />
         )}
       </main>

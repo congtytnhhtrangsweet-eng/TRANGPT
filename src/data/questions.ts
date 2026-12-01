@@ -33,6 +33,31 @@ export function shuffleArray<T>(items: T[]): T[] {
   return copy;
 }
 
+export function getArenaQuestions(count = 30): QuestionItem[] {
+  const topicIds = Array.from(new Set(ALL_QUESTIONS.map((q) => q.topicId)));
+  if (topicIds.length === 0) return [];
+  const perTopic = Math.floor(count / topicIds.length);
+  const remainder = count % topicIds.length;
+  const selected: QuestionItem[] = [];
+  const usedIds = new Set<string>();
+
+  topicIds.forEach((tid, idx) => {
+    const take = perTopic + (idx < remainder ? 1 : 0);
+    const pool = shuffleArray(getQuestionsByTopic(tid));
+    for (const q of pool.slice(0, take)) {
+      selected.push(q);
+      usedIds.add(q.id);
+    }
+  });
+
+  if (selected.length < count) {
+    const remainingPool = shuffleArray(ALL_QUESTIONS.filter((q) => !usedIds.has(q.id)));
+    selected.push(...remainingPool.slice(0, count - selected.length));
+  }
+
+  return shuffleArray(selected);
+}
+
 export interface ShuffledQuestion extends QuestionItem {
   shuffledOptions: [string, string, string, string];
   shuffledCorrectIndex: 0 | 1 | 2 | 3;
@@ -50,9 +75,4 @@ export function prepareShuffledQuestion(q: QuestionItem): ShuffledQuestion {
     shuffledOptions: [mixed[0].text, mixed[1].text, mixed[2].text, mixed[3].text],
     shuffledCorrectIndex: correctIdx,
   };
-}
-
-export function getArena50Questions(): ShuffledQuestion[] {
-  const selected = shuffleArray(ALL_QUESTIONS).slice(0, 50);
-  return selected.map(prepareShuffledQuestion);
 }

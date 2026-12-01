@@ -17,28 +17,29 @@ import {
   getQuestionsByTopic,
 } from '../data/questions';
 import { TOPICS } from '../data/topics';
+import { getMergedWrongRecords } from '../lib/wrongQuestionsStore';
 import type { UserProfile } from '../types';
 
 interface HomeDashboardProps {
   user: UserProfile;
-  onStartArena: () => void;
   onExploreTopics: () => void;
   onStartTopic: (topicId: string) => void;
   onStartDeck: (deckId: string) => void;
+  onStartArena: () => void;
   onStartWrongReview: () => void;
 }
 
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   user,
-  onStartArena,
   onExploreTopics,
   onStartTopic,
   onStartDeck,
+  onStartArena,
   onStartWrongReview,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const conqueredCount = user.conqueredQuestionIds.length;
-  const wrongCount = user.wrongQuestionIds.length;
+  const wrongCount = getMergedWrongRecords(user.uid, user.wrongQuestionIds).length;
   const progressPercent = Math.min(
     100,
     Math.round((conqueredCount / TOTAL_QUESTION_COUNT) * 100)
@@ -77,7 +78,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               </p>
 
               <p className="text-slate-600 text-base leading-relaxed max-w-2xl mb-8">
-                Hệ thống luyện tập tương tác với {TOTAL_QUESTION_COUNT} câu hỏi trắc nghiệm chuyên sâu theo từng tác phẩm, chế độ Đấu trường 50 câu bấm giờ thực chiến và tính năng tự động gom câu sai để ôn luyện hiệu quả.
+                Hệ thống luyện tập tương tác với {TOTAL_QUESTION_COUNT} câu hỏi trắc nghiệm chuyên sâu theo từng tác phẩm, chế độ Đấu trường 30 câu bấm giờ thực chiến và tính năng tự động gom câu sai để ôn luyện hiệu quả.
               </p>
             </div>
 
@@ -88,7 +89,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#FF7A2F] hover:bg-[#EA671D] text-white font-semibold text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Trophy className="w-4 h-4" />
-                Vào Đấu trường 50 câu
+                Vào Đấu trường 30 câu
               </button>
 
               <button
