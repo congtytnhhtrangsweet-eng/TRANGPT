@@ -52,6 +52,8 @@ function extractReadableError(err: unknown): { code: string; message: string } {
   return { code, message };
 }
 
+type BackendAuthMode = 'checking' | 'express' | 'static';
+
 export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -59,38 +61,50 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
   const [teacherName, setTeacherName] = useState('');
   const [adminPassword, setAdminPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [adminConfigured, setAdminConfigured] = useState<boolean>(false);
+  const [backendMode, setBackendMode] = useState<BackendAuthMode>('checking');
+  const [adminConfigured, setAdminConfigured] = useState<boolean>(true);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const teacherMode = isTeacherEmail(email);
 
-  useEffect(() => {
-    let active = true;
-    const loadAdminStatus = async (attempt = 0) => {
+  const probeBackendAuth = async (): Promise<{ mode: 'express' | 'static'; configured: boolean }> => {
+    for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const res = await fetch('/api/auth/admin-status', { cache: 'no-store' });
         const contentType = res.headers.get('content-type') || '';
-        if (!res.ok || !contentType.includes('application/json')) {
-          throw new Error('Non-JSON admin-status response');
+        // Static hosts (e.g. Cloudflare Workers / Firebase Hosting) return HTML or 404/405 for /api/*
+        if (res.status === 404 || res.status === 405 || !contentType.includes('application/json')) {
+          return { mode: 'static', configured: false };
+        }
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
         }
         const data = (await res.json()) as { configured?: boolean };
-        if (active && typeof data.configured === 'boolean') {
-          setAdminConfigured(data.configured);
-        }
+        return {
+          mode: 'express',
+          configured: typeof data.configured === 'boolean' ? data.configured : true,
+        };
       } catch {
-        if (active && attempt < 2) {
-          setTimeout(() => {
-            if (active) void loadAdminStatus(attempt + 1);
-          }, 800);
+        if (attempt === 0) {
+          await new Promise((r) => setTimeout(r, 600));
         }
       }
-    };
-    void loadAdminStatus();
+    }
+    return { mode: 'static', configured: false };
+  };
+
+  useEffect(() => {
+    let active = true;
+    void probeBackendAuth().then((result) => {
+      if (!active) return;
+      setBackendMode(result.mode);
+      setAdminConfigured(result.configured);
+    });
     return () => {
       active = false;
     };
-  }, [teacherMode]);
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,20 +116,32 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
       return;
     }
 
-    if (teacherMode) {
+    let resolvedBackendMode = backendMode;
+    let resolvedConfigured = adminConfigured;
+    if (teacherMode && resolvedBackendMode === 'checking') {
+      const probed = await probeBackendAuth();
+      resolvedBackendMode = probed.mode;
+      resolvedConfigured = probed.configured;
+      setBackendMode(probed.mode);
+      setAdminConfigured(probed.configured);
+    }
+
+    const useServerPasscode = teacherMode && resolvedBackendMode === 'express';
+
+    if (useServerPasscode) {
       if (!adminPassword) {
         setErrorMsg('Vui lòng nhập mật khẩu quản trị.');
         return;
       }
-      if (!adminConfigured && adminPassword.length < 6) {
+      if (!resolvedConfigured && adminPassword.length < 6) {
         setErrorMsg('Mật khẩu quản trị lần đầu phải có ít nhất 6 ký tự.');
         return;
       }
-      if (!adminConfigured && adminPassword !== confirmPassword) {
+      if (!resolvedConfigured && adminPassword !== confirmPassword) {
         setErrorMsg('Xác nhận mật khẩu quản trị chưa trùng khớp.');
         return;
       }
-    } else {
+    } else if (!teacherMode) {
       if (!fullName.trim()) {
         setErrorMsg('Vui lòng nhập Tên của bạn.');
         return;
@@ -134,9 +160,9 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
     try {
       let teacherToken: string | undefined;
 
-      // 1. If Teacher mode, verify or claim admin password securely on server first
-      if (teacherMode) {
-        const endpoint = adminConfigured ? '/api/auth/verify-teacher' : '/api/auth/claim-admin';
+      // 1. When Express backend is active, verify or claim admin password on server first
+      if (useServerPasscode) {
+        const endpoint = resolvedConfigured ? '/api/auth/verify-teacher' : '/api/auth/claim-admin';
         const resp = await fetch(endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -147,38 +173,35 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
         });
         const contentType = resp.headers.get('content-type') || '';
         if (!contentType.includes('application/json')) {
-          setErrorMsg(
-            'Không kết nối được dịch vụ xác thực quản trị (/api/auth). Vui lòng mở ứng dụng qua đường dẫn máy chủ đầy đủ hoặc tải lại trang.'
-          );
-          setLoading(false);
-          return;
-        }
-        const data = (await resp.json()) as {
-          token?: string;
-          error?: string;
-          needsSetup?: boolean;
-        };
-        if (!resp.ok || !data.token) {
-          if (data.needsSetup || resp.status === 412) {
-            setAdminConfigured(false);
-            setErrorMsg(
-              'Chưa có mật khẩu quản trị trên máy chủ. Vui lòng nhập và xác nhận lại mật khẩu để thiết lập lần đầu.'
-            );
+          setBackendMode('static');
+        } else {
+          const data = (await resp.json()) as {
+            token?: string;
+            error?: string;
+            needsSetup?: boolean;
+          };
+          if (!resp.ok || !data.token) {
+            if (data.needsSetup || resp.status === 412) {
+              setAdminConfigured(false);
+              setErrorMsg(
+                'Chưa có mật khẩu quản trị trên máy chủ. Vui lòng nhập và xác nhận lại mật khẩu để thiết lập lần đầu.'
+              );
+              setLoading(false);
+              return;
+            }
+            if (resp.status === 409) {
+              setAdminConfigured(true);
+              setErrorMsg('Mật khẩu quản trị đã được thiết lập trước đó. Vui lòng nhập lại để đăng nhập.');
+              setLoading(false);
+              return;
+            }
+            setErrorMsg(data.error || 'Xác thực giảng viên thất bại.');
             setLoading(false);
             return;
           }
-          if (resp.status === 409) {
-            setAdminConfigured(true);
-            setErrorMsg('Mật khẩu quản trị đã được thiết lập trước đó. Vui lòng nhập lại để đăng nhập.');
-            setLoading(false);
-            return;
-          }
-          setErrorMsg(data.error || 'Xác thực giảng viên thất bại.');
-          setLoading(false);
-          return;
+          teacherToken = data.token;
+          setAdminConfigured(true);
         }
-        teacherToken = data.token;
-        setAdminConfigured(true);
       }
 
       // 2. Authenticate with Firebase Auth (Google Sign-In ensures verified identity for Firestore Rules)
@@ -189,6 +212,18 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
       }
       if (!fbUser) {
         fbUser = await signInWithGoogleHint(teacherMode ? undefined : normalizedEmail);
+      }
+
+      if (teacherMode && !teacherToken) {
+        if (!fbUser.emailVerified || !isTeacherGoogleAccount(fbUser.email)) {
+          await signOutFirebase();
+          setErrorMsg(
+            'Tài khoản Google vừa chọn không thuộc danh sách Giảng viên được cấp quyền (yêu cầu tài khoản @fpt.edu.vn hoặc email quản trị viên đã xác thực).'
+          );
+          setLoading(false);
+          return;
+        }
+        teacherToken = await fbUser.getIdToken();
       }
 
       const today = new Date().toISOString().slice(0, 10);
@@ -281,7 +316,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
         setErrorMsg('Yêu cầu xác thực Google bị gián đoạn. Vui lòng nhấn đăng nhập lại.');
       } else if (combined.includes('unauthorized-domain')) {
         setErrorMsg(
-          `Tên miền hiện tại (${window.location.hostname}) chưa được cấp phép trong Firebase Auth.`
+          `Tên miền hiện tại (${window.location.hostname}) chưa được cấp phép trong Firebase Auth. Vui lòng thêm "${window.location.hostname}" vào Authentication → Settings → Authorized domains trên Firebase Console.`
         );
       } else if (combined.includes('network-request-failed') || combined.includes('offline')) {
         setErrorMsg('Không kết nối được tới máy chủ Firebase. Vui lòng kiểm tra mạng và thử lại.');
@@ -482,54 +517,66 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
                   </div>
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="login-admin-password"
-                    className="block text-sm font-semibold text-slate-700 mb-1.5"
-                  >
-                    {adminConfigured
-                      ? 'Mật khẩu quản trị'
-                      : 'Thiết lập mật khẩu quản trị lần đầu'}{' '}
-                    <span className="text-[#FF7A2F]">*</span>
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      id="login-admin-password"
-                      type="password"
-                      required
-                      value={adminPassword}
-                      onChange={(e) => setAdminPassword(e.target.value)}
-                      placeholder={
-                        adminConfigured
-                          ? 'Nhập mật khẩu quản trị'
-                          : 'Tạo mật khẩu quản trị (tối thiểu 6 ký tự)'
-                      }
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#2B88FF] focus:border-transparent transition"
-                    />
-                  </div>
-                </div>
-
-                {!adminConfigured && (
-                  <div>
-                    <label
-                      htmlFor="login-admin-confirm"
-                      className="block text-sm font-semibold text-slate-700 mb-1.5"
-                    >
-                      Xác nhận mật khẩu quản trị <span className="text-[#FF7A2F]">*</span>
-                    </label>
-                    <div className="relative">
-                      <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        id="login-admin-confirm"
-                        type="password"
-                        required
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="Nhập lại mật khẩu quản trị"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#2B88FF] focus:border-transparent transition"
-                      />
+                {backendMode === 'express' ? (
+                  <>
+                    <div>
+                      <label
+                        htmlFor="login-admin-password"
+                        className="block text-sm font-semibold text-slate-700 mb-1.5"
+                      >
+                        {adminConfigured
+                          ? 'Mật khẩu quản trị'
+                          : 'Thiết lập mật khẩu quản trị lần đầu'}{' '}
+                        <span className="text-[#FF7A2F]">*</span>
+                      </label>
+                      <div className="relative">
+                        <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          id="login-admin-password"
+                          type="password"
+                          required
+                          value={adminPassword}
+                          onChange={(e) => setAdminPassword(e.target.value)}
+                          placeholder={
+                            adminConfigured
+                              ? 'Nhập mật khẩu quản trị'
+                              : 'Tạo mật khẩu quản trị (tối thiểu 6 ký tự)'
+                          }
+                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#2B88FF] focus:border-transparent transition"
+                        />
+                      </div>
                     </div>
+
+                    {!adminConfigured && (
+                      <div>
+                        <label
+                          htmlFor="login-admin-confirm"
+                          className="block text-sm font-semibold text-slate-700 mb-1.5"
+                        >
+                          Xác nhận mật khẩu quản trị <span className="text-[#FF7A2F]">*</span>
+                        </label>
+                        <div className="relative">
+                          <ShieldCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <input
+                            id="login-admin-confirm"
+                            type="password"
+                            required
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            placeholder="Nhập lại mật khẩu quản trị"
+                            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#2B88FF] focus:border-transparent transition"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : backendMode === 'static' ? (
+                  <div className="p-3.5 rounded-xl bg-[#2B88FF]/10 border border-[#2B88FF]/25 text-xs text-slate-700 leading-relaxed">
+                    Xác thực Giảng viên trực tiếp qua tài khoản Google được cấp quyền (<span className="font-semibold">@fpt.edu.vn</span> hoặc email quản trị viên đã đăng ký).
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
+                    Đang kiểm tra phương thức xác thực máy chủ...
                   </div>
                 )}
               </>
@@ -544,7 +591,9 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({ onLoginSuccess }) => {
               {loading
                 ? 'Đang xác thực & đồng bộ...'
                 : teacherMode
-                  ? 'Đăng nhập Quản trị'
+                  ? backendMode === 'static'
+                    ? 'Xác thực Google & Đăng nhập Quản trị'
+                    : 'Đăng nhập Quản trị'
                   : 'Đăng nhập & Bắt đầu học'}
             </button>
           </form>
